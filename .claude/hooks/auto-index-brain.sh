@@ -14,9 +14,14 @@ INDEX="${BRAIN_DIR}/index.md"
 [ -d "$BRAIN_DIR" ] || exit 0
 [ -f "$INDEX" ] || exit 0
 
-# All .md files except index.md — relative paths without .md extension
-disk=$(find "$BRAIN_DIR" -name "*.md" ! -name "index.md" -type f \
-    | sed "s|^${BRAIN_DIR}/||; s|\.md$||" \
+# All .md files except the root index.md — relative paths without .md extension.
+# Nested indexes such as plans/index.md are real entries and stay listed.
+disk=$(find "$BRAIN_DIR" -name "*.md" -type f \
+    | while IFS= read -r path; do
+        rel="${path#"${BRAIN_DIR}/"}"
+        [ "$rel" = "index.md" ] && continue
+        printf '%s\n' "${rel%.md}"
+      done \
     | sort)
 
 # Wikilinks in current index
@@ -36,7 +41,7 @@ emit_files() {
 }
 
 # Collect all top-level directories
-dirs=$(echo "$disk" | grep '/' | sed 's|/.*||' | sort -u)
+dirs=$(printf '%s\n' "$disk" | grep '/' | sed 's|/.*||' | sort -u || true)
 
 # Rebuild index
 {
@@ -44,14 +49,25 @@ dirs=$(echo "$disk" | grep '/' | sed 's|/.*||' | sort -u)
     for section in $dirs; do
         files=$(echo "$disk" | grep "^${section}\(/\|$\)" || true)
         [ -z "$files" ] && continue
-        # Capitalize first letter for header
-        header="$(echo "$section" | sed 's/./\U&/')"
+        # Capitalize first letter portably (GNU and BSD/macOS sed differ on \U)
+        first=$(printf '%s' "$section" | cut -c1 | tr '[:lower:]' '[:upper:]')
+        rest=$(printf '%s' "$section" | cut -c2-)
+        header="${first}${rest}"
         printf '\n## %s\n' "$header"
         echo "$files" | emit_files
     done
 
     # Standalone files (not in any subdirectory)
-    standalone=$(echo "$disk" | grep -v '/' || true)
+    # A top-level file named like a directory (principles.md next to
+    # principles/) is already listed under that directory's section.
+    standalone=$(printf '%s\n' "$disk" | grep -v '/' \
+        | while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case $'\n'"$dirs"$'\n' in
+                (*$'\n'"$f"$'\n'*) continue ;;
+            esac
+            printf '%s\n' "$f"
+          done || true)
     if [ -n "$standalone" ]; then
         printf '\n## Other\n'
         echo "$standalone" | emit_files

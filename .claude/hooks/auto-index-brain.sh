@@ -14,10 +14,12 @@ INDEX="${BRAIN_DIR}/index.md"
 [ -d "$BRAIN_DIR" ] || exit 0
 [ -f "$INDEX" ] || exit 0
 
-# All .md files except index.md — relative paths without .md extension
-disk=$(find "$BRAIN_DIR" -name "*.md" ! -name "index.md" -type f \
+# All .md files except the root index.md — relative paths without .md extension.
+# Nested indexes such as plans/index.md are real entries and stay listed.
+disk=$(find "$BRAIN_DIR" -name "*.md" -type f \
     | while IFS= read -r path; do
         rel="${path#"${BRAIN_DIR}/"}"
+        [ "$rel" = "index.md" ] && continue
         printf '%s\n' "${rel%.md}"
       done \
     | sort)

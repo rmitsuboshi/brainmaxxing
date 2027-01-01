@@ -74,6 +74,23 @@ class HookTests(unittest.TestCase):
         self.assertEqual(self.dispatch("PostToolUse", "Read"), [])
         self.assertNotIn("[[notes/new]]", self.index.read_text())
 
+    def test_nested_index_files_are_indexed(self):
+        plans = self.project / "brain" / "plans"
+        plans.mkdir()
+        (plans / "index.md").write_text("# Plans\n")
+        (self.notes / "new.md").write_text("new")
+        self.dispatch("PostToolUse", "Write")
+        text = self.index.read_text()
+        self.assertIn("\n## Plans\n- [[plans/index]]\n", text)
+        self.assertNotIn("[[index]]", text)
+
+    def test_shipped_vault_index_is_stable(self):
+        shutil.rmtree(self.project / "brain")
+        shutil.copytree(ROOT / "brain", self.project / "brain")
+        previous = self.index.read_bytes()
+        self.dispatch("PostToolUse", "Write")
+        self.assertEqual(self.index.read_bytes(), previous)
+
     def test_project_path_with_spaces(self):
         renamed = self.project.with_name("project with spaces")
         self.project.rename(renamed)

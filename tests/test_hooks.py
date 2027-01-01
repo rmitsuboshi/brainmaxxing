@@ -84,6 +84,18 @@ class HookTests(unittest.TestCase):
         self.assertIn("\n## Plans\n- [[plans/index]]\n", text)
         self.assertNotIn("[[index]]", text)
 
+    def test_standalone_file_named_like_directory_listed_once(self):
+        (self.project / "brain" / "notes.md").write_text("notes overview")
+        self.dispatch("PostToolUse", "Write")
+        text = self.index.read_text()
+        self.assertEqual(text.count("[[notes]]"), 1)
+        self.assertIn("\n## Notes\n- [[notes]]\n", text)
+        self.assertNotIn("## Other", text)
+        # A second run sees no drift and leaves the index untouched.
+        previous = self.index.read_bytes()
+        self.dispatch("PostToolUse", "Edit")
+        self.assertEqual(self.index.read_bytes(), previous)
+
     def test_shipped_vault_index_is_stable(self):
         shutil.rmtree(self.project / "brain")
         shutil.copytree(ROOT / "brain", self.project / "brain")

@@ -58,7 +58,16 @@ dirs=$(printf '%s\n' "$disk" | grep '/' | sed 's|/.*||' | sort -u || true)
     done
 
     # Standalone files (not in any subdirectory)
-    standalone=$(echo "$disk" | grep -v '/' || true)
+    # A top-level file named like a directory (principles.md next to
+    # principles/) is already listed under that directory's section.
+    standalone=$(printf '%s\n' "$disk" | grep -v '/' \
+        | while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case $'\n'"$dirs"$'\n' in
+                (*$'\n'"$f"$'\n'*) continue ;;
+            esac
+            printf '%s\n' "$f"
+          done || true)
     if [ -n "$standalone" ]; then
         printf '\n## Other\n'
         echo "$standalone" | emit_files
